@@ -1,0 +1,47 @@
+from pathlib import Path
+from unittest.mock import patch
+import requests
+from db import init_db
+from csv_loader import load_rates_csv, SAMPLE_CSV
+from parser import parse_inquiry
+from quote_engine import build_quote
+from output_gen import format_whatsapp_quote, generate_pdf_quote
+
+def run_all():
+    init_db()
+    cnt = load_rates_csv("op_test", SAMPLE_CSV)
+    assert cnt == 9, f"Expected 9 rates, got {cnt}"
+
+    # 1. Offline regex parsing + deterministic quote + telematics risk score
+    inquiry = "5 days Tarangire, Serengeti and Ngorongoro starting 2026-07-15 for 2 adults FB"
+    parsed, src = parse_inquiry(inquiry, "op_test", offline_mode=True)
+    assert src == "regex:offline"
+    assert parsed["parks"] == ["Tarangire", "Serengeti", "Ngorongoro"]
+
+    quote = build_quote(parsed, "op_test")
+    assert quote["breakdown"]["grand_total_usd"] > 0
+    assert len(quote["vehicles"]) >= 1
+    assert "risk_score" in quote["vehicles"][0]
+
+    # 2. WhatsApp plaintext + local fpdf2 output
+    wa = format_whatsapp_quote(quote)
+    assert "TELEMATICS SAFETY SCORE" in wa
+    pdf_path = Path("tests/sample_quote.pdf")
+    generate_pdf_quote(quote, pdf_path)
+    assert pdf_path.exists() and pdf_path.stat().st_size > 1000
+    pdf_path.unlink()
+
+    # 3. LLM 429 Failover + SHA256 Cache Hit
+    def mock_429(*args, **kwargs):
+        raise requests.HTTPError("429 Too Many Requests")
+
+    with patch("parser._call_openai_compat", side_effect=mock_429):
+        _, s1 = parse_inquiry("Unique failover test 4 pax 3 days Serengeti Aug 10", "op_test")
+        _, s2 = parse_inquiry("Unique failover test 4 pax 3 days Serengeti Aug 10", "op_test")
+        assert s1 == "regex:fallback"
+        assert s2.startswith("cache:")
+
+    print("ALL E2E CHECKS PASSED (Offline, Pricing, Risk Hook, PDF, 429 Failover, Cache)")
+
+if __name__ == "__main__":
+    run_all()
