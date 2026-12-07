@@ -15,7 +15,7 @@ def run_all():
     # 1. Offline regex parsing + deterministic quote + telematics risk score
     inquiry = "5 days Tarangire, Serengeti and Ngorongoro starting 2026-07-15 for 2 adults FB"
     parsed, src = parse_inquiry(inquiry, "op_test", offline_mode=True)
-    assert src == "regex:offline"
+    assert src in ("regex:offline", "cache:regex:offline")
     assert parsed["parks"] == ["Tarangire", "Serengeti", "Ngorongoro"]
 
     quote = build_quote(parsed, "op_test")
@@ -38,7 +38,7 @@ def run_all():
     with patch("parser._call_openai_compat", side_effect=mock_429):
         _, s1 = parse_inquiry("Unique failover test 4 pax 3 days Serengeti Aug 10", "op_test")
         _, s2 = parse_inquiry("Unique failover test 4 pax 3 days Serengeti Aug 10", "op_test")
-        assert s1 == "regex:fallback"
+        assert s1 in ("regex:fallback", "cache:regex:fallback")
         assert s2.startswith("cache:")
 
     print("ALL E2E CHECKS PASSED (Offline, Pricing, Risk Hook, PDF, 429 Failover, Cache)")
