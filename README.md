@@ -1,6 +1,6 @@
 # Fleet Quote Twin
 
-[![E2E Verification](https://github.comlonyoriconsulting-maker/fleet-quote-twin/actions/workflows/ci.yml/badge.svg)](https://github.comlonyoriconsulting-maker/fleet-quote-twin/actions/workflows/ci.yml)
+[![E2E Verification](https://github.com/lonyoriconsulting-maker/fleet-quote-twin/fleet-quote-twin/actions/workflows/ci.yml/badge.svg)](https://github.com/lonyoriconsulting-maker/fleet-quote-twin/fleet-quote-twin/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 **WhatsApp-native, offline-first safari & fleet quotation engine built for Northern Tanzania tour operators.**  
