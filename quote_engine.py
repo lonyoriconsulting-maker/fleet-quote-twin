@@ -1,0 +1,120 @@
+import sqlite3
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Dict, Any, List
+from fleet_adapter import get_available_vehicles_with_risk
+
+DB_PATH = Path(__file__).parent / "quote_twin.db"
+
+# Standard Northern Circuit conservation/park fees (USD per person/day, deterministic)
+PARK_FEES_USD = {
+    "Serengeti": {"adult": 82.6, "child": 23.6},
+    "Ngorongoro": {"adult": 70.8, "child": 23.6},
+    "Tarangire": {"adult": 59.0, "child": 17.7},
+    "Manyara": {"adult": 59.0, "child": 17.7},
+    "Arusha": {"adult": 59.0, "child": 17.7},
+    "Kilimanjaro": {"adult": 82.6, "child": 23.6},
+    "Ndutu": {"adult": 70.8, "child": 23.6},
+}
+CRATER_SERVICE_FEE_PER_VEHICLE_USD = 295.0
+
+def get_season(travel_date_iso: str) -> str:
+    month = date.fromisoformat(travel_date_iso).month
+    if month in (6, 7, 8, 9, 10, 12, 1, 2):
+        return "high"
+    if month in (4, 5):
+        return "low"
+    return "mid"
+
+def _lookup_lodge(conn: sqlite3.Connection, operator_id: str, park: str, season: str, room_type: str, meal_plan: str) -> Dict[str, Any]:
+    # Exact match -> fallback any meal plan -> fallback any season -> deterministic default
+    queries = [
+        ("SELECT lodge_name, rate_usd, meal_plan FROM lodge_rates WHERE operator_id=? AND park_zone=? AND season=? AND room_type=? AND meal_plan=? LIMIT 1",
+         (operator_id, park, season, room_type, meal_plan)),
+        ("SELECT lodge_name, rate_usd, meal_plan FROM lodge_rates WHERE operator_id=? AND park_zone=? AND season=? LIMIT 1",
+         (operator_id, park, season)),
+        ("SELECT lodge_name, rate_usd, meal_plan FROM lodge_rates WHERE operator_id=? AND park_zone=? LIMIT 1",
+         (operator_id, park)),
+    ]
+    for sql, params in queries:
+        row = conn.execute(sql, params).fetchone()
+        if row:
+            return {"lodge_name": row[0], "rate_usd": float(row[1]), "meal_plan": row[2]}
+    return {"lodge_name": f"{park} Partner Camp (Est.)", "rate_usd": 280.0, "meal_plan": "FB"}
+
+def build_quote(parsed: Dict[str, Any], operator_id: str, margin_pct: float = 15.0) -> Dict[str, Any]:
+    start_dt = date.fromisoformat(parsed["start_date"])
+    days = int(parsed["days"])
+    nights = int(parsed["nights"])
+    end_dt = start_dt + timedelta(days=days - 1)
+    season = get_season(parsed["start_date"])
+
+    adults = int(parsed["adults"])
+    children = int(parsed["children"])
+    rooms = int(parsed["rooms"])
+    parks: List[str] = parsed["parks"]
+
+    # 1. Assign lowest-risk available 4x4 vehicle(s)
+    vehicles_needed = max(1, (adults + children + 6) // 7)
+    available = get_available_vehicles_with_risk(operator_id, start_dt.isoformat(), end_dt.isoformat())
+    assigned_vehicles = available[:vehicles_needed]
+    vehicle_cost = sum(v["daily_rate_usd"] * days for v in assigned_vehicles)
+
+    # 2. Allocate nights across parks & compute lodge + park fees
+    itinerary = []
+    lodge_total = 0.0
+    park_fee_total = 0.0
+
+    with sqlite3.connect(DB_PATH) as conn:
+        for night_idx in range(nights):
+            park = parks[night_idx % len(parks)]
+            stay_date = (start_dt + timedelta(days=night_idx)).isoformat()
+            lodge = _lookup_lodge(conn, operator_id, park, season, parsed["room_type"], parsed["meal_plan"])
+            night_lodge_cost = lodge["rate_usd"] * rooms
+            lodge_total += night_lodge_cost
+
+            fees = PARK_FEES_USD.get(park, {"adult": 60.0, "child": 20.0})
+            night_park_fee = (fees["adult"] * adults) + (fees["child"] * children)
+            if park == "Ngorongoro":
+                night_park_fee += CRATER_SERVICE_FEE_PER_VEHICLE_USD * vehicles_needed
+            park_fee_total += night_park_fee
+
+            itinerary.append({
+                "day": night_idx + 1,
+                "date": stay_date,
+                "park": park,
+                "lodge": lodge["lodge_name"],
+                "meal_plan": lodge["meal_plan"],
+                "rooms": rooms,
+                "lodge_cost_usd": round(night_lodge_cost, 2),
+                "park_fees_usd": round(night_park_fee, 2),
+            })
+
+    subtotal = vehicle_cost + lodge_total + park_fee_total
+    margin_usd = round(subtotal * (margin_pct / 100.0), 2)
+    grand_total_usd = round(subtotal + margin_usd, 2)
+    per_adult_usd = round(grand_total_usd / max(1, adults), 2)
+
+    return {
+        "quote_ref": f"QT-{start_dt.strftime('%y%m%d')}-{adults}PAX",
+        "operator_id": operator_id,
+        "client_name": parsed.get("client_name", "Valued Guest"),
+        "start_date": start_dt.isoformat(),
+        "end_date": end_dt.isoformat(),
+        "days": days,
+        "nights": nights,
+        "season": season.upper(),
+        "adults": adults,
+        "children": children,
+        "rooms": rooms,
+        "vehicles": assigned_vehicles,
+        "itinerary": itinerary,
+        "breakdown": {
+            "vehicle_total_usd": round(vehicle_cost, 2),
+            "lodge_total_usd": round(lodge_total, 2),
+            "park_fees_usd": round(park_fee_total, 2),
+            "margin_usd": margin_usd,
+            "grand_total_usd": grand_total_usd,
+            "per_adult_usd": per_adult_usd,
+        },
+    }
