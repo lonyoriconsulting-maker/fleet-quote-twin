@@ -1,5 +1,8 @@
 # Fleet Quote Twin
 
+[![E2E Verification](https://github.com)](https://github.com)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
 **WhatsApp-native, offline-first safari & fleet quotation engine built for Northern Tanzania tour operators.**  
 Turns a raw customer WhatsApp inquiry into a priced PDF + WhatsApp-ready quote in under 3 minutes—with live vehicle telematics risk scoring (`telematics-safety-engine`) embedded on every quote.
 
