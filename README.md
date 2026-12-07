@@ -1,7 +1,7 @@
 # Fleet Quote Twin
 
 [![E2E Verification](https://github.com)](https://github.com)
-![License](https://shields.io)
+![License](https://shields.iolicense-MIT-blue)
 
 **[Open Live App -> https://streamlit.app](https://streamlit.app)**
 
@@ -16,7 +16,7 @@ Turns a raw customer WhatsApp inquiry into a priced PDF + WhatsApp-ready quote i
 - **Fleet & Safety Moat (`fleet_adapter.py`):** Read-only SQLite join against `telematics-safety-engine` to assign the lowest-risk available 4x4 cruiser.
 - **Output (`output_gen.py`):** Local `fpdf2` branded PDF + copy-ready WhatsApp plaintext block.
 
-## Verified Sample Output (Offline Mode)
+## Sample Quotation Output
 ```text
 *ARUSHA SAFARI FLEET — SAFARI QUOTATION*
 Ref: `QT-260715-2PAX` | Season: HIGH
