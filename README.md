@@ -1,9 +1,9 @@
 # Fleet Quote Twin
 
-[![E2E Verification](https://github.com)](https://github.com)
-![License](https://shields.iolicense-MIT-blue)
+[![E2E Verification](https://github.comlonyoriconsulting-maker/fleet-quote-twin/actions/workflows/ci.yml/badge.svg)](https://github.comlonyoriconsulting-maker/fleet-quote-twin/actions/workflows/ci.yml)
+![License](https://shields.io)
 
-**[Open Live App -> https://streamlit.app](https://streamlit.app)**
+**[Open Live App -> https://fleet-quote-twin.streamlit.app](https://fleet-quote-twin.streamlit.app)**
 
 **WhatsApp-native, offline-first safari & fleet quotation engine built for Northern Tanzania tour operators.**  
 Turns a raw customer WhatsApp inquiry into a priced PDF + WhatsApp-ready quote in under 3 minutes—with live vehicle telematics risk scoring (`telematics-safety-engine`) embedded on every quote.
