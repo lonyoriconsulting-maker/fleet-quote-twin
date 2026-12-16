@@ -17,17 +17,24 @@ def format_whatsapp_quote(quote: Dict[str, Any], operator_name: str = "Arusha Sa
     for item in quote["itinerary"]:
         lines.append(f"• Day {item['day']} ({item['date']}): {item['park']} — _{item['lodge']}_ ({item['meal_plan']})")
 
+    lines.extend(["", "*ASSIGNED 4x4 FLEET & TELEMATICS SAFETY SCORE:*"])
+    vehicles = quote.get("vehicles") or [v]
+    for veh in vehicles:
+        lines.append(
+            f"• {veh['make_model']} (`{veh['plate_number']}`) — *{veh['risk_level']} RISK* (Score: {veh['risk_score']}/100, {veh.get('risk_source', 'sample data')})"
+        )
+
     lines.extend([
-        "",
-        "*ASSIGNED 4x4 FLEET & TELEMATICS SAFETY SCORE:*",
-        f"• Vehicle: {v['make_model']} (`{v['plate_number']}`)",
-        f"• Telemetry Safety Rating: *{v['risk_level']} RISK* (Score: {v['risk_score']}/100 — {v.get('risk_source', 'sample data')})",
         "",
         "*PRICE SUMMARY (USD):*",
         f"• Total Package: *${b['grand_total_usd']:,.2f}*",
         f"• Per Adult Sharing: *${b['per_adult_usd']:,.2f}*",
-        "_(Includes private 4x4 safari cruiser, English-speaking driver-guide, park/crater fees & full-board lodging as listed.)_",
+        "_(Includes private 4x4 safari cruiser, English-speaking driver-guide, TANAPA/NCAA park & crater fees, and accommodation as listed.)_",
     ])
+    if quote.get("warnings"):
+        lines.extend(["", "*NOTES / ASSUMPTIONS:*"])
+        for w in quote["warnings"]:
+            lines.append(f"• {w}")
     return "\n".join(lines)
 
 def generate_pdf_quote(quote: Dict[str, Any], out_path: Path, operator_name: str = "Arusha Safari Fleet") -> Path:
@@ -44,11 +51,11 @@ def generate_pdf_quote(quote: Dict[str, Any], out_path: Path, operator_name: str
     pdf.ln(4)
 
     # Vehicle & Safety Moat Box
-    v = quote["vehicles"][0]
     pdf.set_font("Helvetica", "B", 11)
-    pdf.cell(0, 7, "Assigned Vehicle & Telematics Safety Verification", ln=True)
+    pdf.cell(0, 7, "Assigned Fleet & Telematics Safety Verification", ln=True)
     pdf.set_font("Helvetica", "", 10)
-    pdf.cell(0, 6, f"Vehicle: {v['make_model']} ({v['plate_number']}) | Safety Rating: {v['risk_level']} RISK (Score {v['risk_score']}/100)", ln=True)
+    for veh in (quote.get("vehicles") or [quote["vehicles"][0]]):
+        pdf.cell(0, 6, f"Vehicle: {veh['make_model']} ({veh['plate_number']}) | Safety Rating: {veh['risk_level']} RISK (Score {veh['risk_score']}/100)", ln=True)
     pdf.ln(4)
 
     # Itinerary Table
@@ -72,6 +79,11 @@ def generate_pdf_quote(quote: Dict[str, Any], out_path: Path, operator_name: str
     b = quote["breakdown"]
     pdf.set_font("Helvetica", "B", 11)
     pdf.cell(0, 7, f"Total Package Price: USD ${b['grand_total_usd']:,.2f}  (${b['per_adult_usd']:,.2f} per adult)", ln=True)
+    if quote.get("warnings"):
+        pdf.ln(3)
+        pdf.set_font("Helvetica", "I", 9)
+        for w in quote["warnings"]:
+            pdf.cell(0, 5, f"Note: {w}", ln=True)
 
     pdf.output(str(out_path))
     return out_path

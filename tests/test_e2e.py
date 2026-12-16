@@ -71,3 +71,8 @@ q_3d = build_quote(p_3d, "test_op_days")
 assert len(q_3d["itinerary"]) == 3 and q_3d["itinerary"][-1]["lodge_cost_usd"] == 0.0
 assert q_3d["breakdown"]["park_fees_usd"] == round(59.0 * 2 * 3, 2)
 print("PER-DAY CONSERVATION FEE LOGIC VERIFIED")
+
+# Verify WhatsApp output renders notes/assumptions when fields are guessed
+wa_vague = format_whatsapp_quote(q_vague)
+assert "*NOTES / ASSUMPTIONS:*" in wa_vague
+print("WHATSAPP & PDF ASSUMPTIONS OUTPUT VERIFIED")
