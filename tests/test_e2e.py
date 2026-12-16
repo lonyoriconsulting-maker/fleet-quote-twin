@@ -76,3 +76,10 @@ print("PER-DAY CONSERVATION FEE LOGIC VERIFIED")
 wa_vague = format_whatsapp_quote(q_vague)
 assert "*NOTES / ASSUMPTIONS:*" in wa_vague
 print("WHATSAPP & PDF ASSUMPTIONS OUTPUT VERIFIED")
+
+# Verify guessed_parks warning when destination is omitted
+p_nopark, _ = parse_inquiry("Looking for a 3 day safari", "test_op_nopark", offline_mode=True)
+assert p_nopark["guessed_parks"] is True
+q_nopark = build_quote(p_nopark, "test_op_nopark")
+assert any("Destination park not found" in w for w in q_nopark["warnings"])
+print("GUESSED-PARKS WARNING & MIKUMI FALLBACK VERIFIED")

@@ -15,6 +15,9 @@ PARK_FEES_USD = {
     "Arusha": {"adult": 59.0, "child": 17.7},
     "Kilimanjaro": {"adult": 82.6, "child": 23.6},
     "Ndutu": {"adult": 70.8, "child": 23.6},
+    "Mikumi": {"adult": 35.4, "child": 11.8},
+    "Ruaha": {"adult": 35.4, "child": 11.8},
+    "Nyerere": {"adult": 35.4, "child": 11.8},
 }
 CRATER_SERVICE_FEE_PER_VEHICLE_USD = 295.0
 
@@ -117,6 +120,8 @@ def build_quote(parsed: Dict[str, Any], operator_id: str, margin_pct: float = 15
         warnings.append(f"Travel date not found in inquiry; defaulted to {start_dt.isoformat()} (+14 days).")
     if parsed.get("guessed_pax"):
         warnings.append(f"Group size not found in inquiry; defaulted to {adults} adults.")
+    if parsed.get("guessed_parks"):
+        warnings.append(f"Destination park not found in inquiry; defaulted to {', '.join(parks)}.")
     if fallback_parks:
         warnings.append(f"No CSV rate found for {', '.join(fallback_parks)}; defaulted to $280.00/night estimate.")
 

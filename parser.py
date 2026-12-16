@@ -23,6 +23,10 @@ PARK_GAZETTEER = {
     "arusha": "Arusha",
     "kilimanjaro": "Kilimanjaro",
     "ndutu": "Ndutu",
+    "mikumi": "Mikumi",
+    "ruaha": "Ruaha",
+    "nyerere": "Nyerere",
+    "selous": "Nyerere",
 }
 
 def _cache_key(inquiry: str, operator_id: str) -> str:
@@ -127,8 +131,10 @@ def parse_with_regex(inquiry: str) -> Dict[str, Any]:
     for _, p in found_parks:
         if p not in parks:
             parks.append(p)
+    guessed_parks = False
     if not parks:
         parks = ["Serengeti", "Ngorongoro"]
+        guessed_parks = True
 
     # Tier / meal plan
     tier = "midrange"
@@ -154,6 +160,7 @@ def parse_with_regex(inquiry: str) -> Dict[str, Any]:
         "client_name": "Valued Guest",
         "guessed_pax": guessed_pax,
         "guessed_date": guessed_date,
+        "guessed_parks": guessed_parks,
     }
 
 def _normalize_llm_parsed(raw: Dict[str, Any], inquiry: str) -> Dict[str, Any]:
@@ -206,6 +213,7 @@ def _normalize_llm_parsed(raw: Dict[str, Any], inquiry: str) -> Dict[str, Any]:
         "client_name": str(raw.get("client_name") or "Valued Guest").strip() or "Valued Guest",
         "guessed_pax": baseline["guessed_pax"],
         "guessed_date": baseline["guessed_date"],
+        "guessed_parks": baseline["guessed_parks"] and norm_parks == baseline["parks"],
     }
 
 def _call_openai_compat(url: str, api_key: str, model: str, inquiry: str) -> Dict[str, Any]:
