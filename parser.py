@@ -156,12 +156,65 @@ def parse_with_regex(inquiry: str) -> Dict[str, Any]:
         "guessed_date": guessed_date,
     }
 
+def _normalize_llm_parsed(raw: Dict[str, Any], inquiry: str) -> Dict[str, Any]:
+    baseline = parse_with_regex(inquiry)
+    adults = baseline["adults"] if baseline["guessed_pax"] else int(raw.get("adults") or baseline["adults"])
+    children = baseline["children"] if baseline["guessed_pax"] else int(raw.get("children") or 0)
+    days = max(1, int(raw.get("days") or baseline["days"]))
+    nights = max(1, int(raw.get("nights") or (days - 1)))
+
+    start_date = baseline["start_date"]
+    if not baseline["guessed_date"] and raw.get("start_date"):
+        try:
+            start_date = date.fromisoformat(str(raw["start_date"])[:10]).isoformat()
+        except ValueError:
+            start_date = baseline["start_date"]
+
+    norm_parks = []
+    for p in (raw.get("parks") or []):
+        p_low = str(p).lower()
+        matched = next((canon for kw, canon in PARK_GAZETTEER.items() if kw in p_low), None)
+        if matched and matched not in norm_parks:
+            norm_parks.append(matched)
+    if not norm_parks:
+        norm_parks = baseline["parks"]
+
+    tier = str(raw.get("tier") or baseline["tier"]).lower()
+    if tier not in ("budget", "midrange", "luxury"):
+        tier = baseline["tier"]
+
+    meal_plan = str(raw.get("meal_plan") or baseline["meal_plan"]).upper()
+    if meal_plan not in ("FB", "HB", "AI"):
+        meal_plan = baseline["meal_plan"]
+
+    rooms = max(1, int(raw.get("rooms") or ((adults + 1) // 2)))
+    room_type = str(raw.get("room_type") or ("double" if adults >= 2 else "single")).lower()
+    if room_type not in ("double", "single", "triple"):
+        room_type = "double" if adults >= 2 else "single"
+
+    return {
+        "adults": max(1, adults),
+        "children": max(0, children),
+        "days": days,
+        "nights": nights,
+        "start_date": start_date,
+        "parks": norm_parks,
+        "tier": tier,
+        "rooms": rooms,
+        "room_type": room_type,
+        "meal_plan": meal_plan,
+        "client_name": str(raw.get("client_name") or "Valued Guest").strip() or "Valued Guest",
+        "guessed_pax": baseline["guessed_pax"],
+        "guessed_date": baseline["guessed_date"],
+    }
+
 def _call_openai_compat(url: str, api_key: str, model: str, inquiry: str) -> Dict[str, Any]:
     prompt = (
-        "Extract safari inquiry fields as strict JSON ONLY with keys: "
-        "adults(int), children(int), days(int), nights(int), start_date(YYYY-MM-DD), "
-        "parks(list of strings), tier('budget'|'midrange'|'luxury'), rooms(int), "
+        f"Today is {date.today().isoformat()}. Extract safari inquiry fields as strict JSON ONLY with keys: "
+        "adults(int|null), children(int|null), days(int|null), nights(int|null), start_date(YYYY-MM-DD|null), "
+        "parks(list of strings), tier('budget'|'midrange'|'luxury'), rooms(int|null), "
         "room_type('double'|'single'|'triple'), meal_plan('FB'|'HB'|'AI'), client_name(str). "
+        "Do NOT guess missing start_date or guest counts; return null if omitted. "
         f"Inquiry: {inquiry}"
     )
     resp = requests.post(
@@ -177,7 +230,7 @@ def _call_openai_compat(url: str, api_key: str, model: str, inquiry: str) -> Dic
     )
     resp.raise_for_status()
     content = resp.json()["choices"][0]["message"]["content"]
-    return json.loads(content)
+    return _normalize_llm_parsed(json.loads(content), inquiry)
 
 def parse_inquiry(inquiry: str, operator_id: str, offline_mode: bool = False) -> Tuple[Dict[str, Any], str]:
     """Returns (parsed_dict, source_label). Cache -> LLM Chain -> Regex Fallback."""
@@ -202,7 +255,7 @@ def parse_inquiry(inquiry: str, operator_id: str, offline_mode: bool = False) ->
         providers = [
             ("freelm", os.getenv("FREELM_BASE_URL", ""), os.getenv("FREELM_API_KEY", ""), os.getenv("FREELM_MODEL", "default")),
             ("groq", "https://groq.com", os.getenv("GROQ_API_KEY", ""), "llama-3.1-8b-instant"),
-            ("gemini", "https://googleapis.com", os.getenv("GEMINI_API_KEY", ""), "gemini-2.0-flash"),
+            ("gemini", "https://googleapis.com", os.getenv("GEMINI_API_KEY", ""), "gemini-2.5-flash"),
             ("cerebras", "https://cerebras.ai", os.getenv("CEREBRAS_API_KEY", ""), "llama3.1-8b"),
         ]
         parsed = None

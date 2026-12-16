@@ -52,3 +52,15 @@ assert p_vague["guessed_date"] is True and p_vague["guessed_pax"] is True
 q_vague = build_quote(p_vague, "test_op_warn")
 assert len(q_vague["warnings"]) == 3, f"Expected 3 warnings, got {q_vague['warnings']}"
 print("GUESSED-FIELD WARNINGS VERIFIED")
+
+# Verify AI parsing normalization & anti-hallucination guard
+from parser import _normalize_llm_parsed
+llm_hallucinated = {
+    "adults": 6, "children": 2, "days": 5, "nights": 4,
+    "start_date": "2026-12-25", "parks": ["Serengeti National Park", "Ngorongoro Crater"],
+    "tier": "luxury", "meal_plan": "FB", "client_name": "Amina"
+}
+norm = _normalize_llm_parsed(llm_hallucinated, "5 days luxury safari to Serengeti and Ngorongoro for Amina")
+assert norm["guessed_date"] is True and norm["guessed_pax"] is True
+assert norm["adults"] == 2 and norm["parks"] == ["Serengeti", "Ngorongoro"] and norm["client_name"] == "Amina"
+print("AI PARSING ANTI-HALLUCINATION VERIFIED")
