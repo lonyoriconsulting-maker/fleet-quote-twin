@@ -62,7 +62,7 @@ def build_quote(parsed: Dict[str, Any], operator_id: str, margin_pct: float = 15
     assigned_vehicles = available[:vehicles_needed]
     vehicle_cost = sum(v["daily_rate_usd"] * days for v in assigned_vehicles)
 
-    # 2. Allocate nights across parks & compute lodge + park fees
+    # 2. Allocate lodges per night (nights) and TANAPA/NCAA conservation permits per day (days)
     itinerary = []
     lodge_total = 0.0
     park_fee_total = 0.0
@@ -70,31 +70,41 @@ def build_quote(parsed: Dict[str, Any], operator_id: str, margin_pct: float = 15
     fallback_parks = []
 
     with sqlite3.connect(DB_PATH) as conn:
-        for night_idx in range(nights):
-            park = parks[night_idx % len(parks)]
-            stay_date = (start_dt + timedelta(days=night_idx)).isoformat()
-            lodge = _lookup_lodge(conn, operator_id, park, season, parsed["room_type"], parsed["meal_plan"])
-            if lodge.get("is_fallback") and park not in fallback_parks:
-                fallback_parks.append(park)
-            night_lodge_cost = lodge["rate_usd"] * rooms
-            lodge_total += night_lodge_cost
+        for day_idx in range(days):
+            park = parks[day_idx % len(parks)]
+            day_date = (start_dt + timedelta(days=day_idx)).isoformat()
+            is_overnight = day_idx < nights
 
-            fees = PARK_FEES_USD.get(park, {"adult": 60.0, "child": 20.0})
-            night_park_fee = (fees["adult"] * adults) + (fees["child"] * children)
-            if park == "Ngorongoro" and not crater_charged:  # one descent per trip
+            if is_overnight:
+                lodge = _lookup_lodge(conn, operator_id, park, season, parsed["room_type"], parsed["meal_plan"])
+                if lodge.get("is_fallback") and park not in fallback_parks:
+                    fallback_parks.append(park)
+                day_lodge_cost = lodge["rate_usd"] * rooms
+                lodge_name = lodge["lodge_name"]
+                meal_plan = lodge["meal_plan"]
+            else:
+                day_lodge_cost = 0.0
+                lodge_name = "Departure / Transfer to Arusha or JRO"
+                meal_plan = "L"
+
+            lodge_total += day_lodge_cost
+
+            fees = PARK_FEES_USD.get(park, {"adult": 70.8, "child": 23.6})
+            day_park_fee = (fees["adult"] * adults) + (fees["child"] * children)
+            if park == "Ngorongoro" and not crater_charged:  # one NCAA crater descent per trip
                 crater_charged = True
-                night_park_fee += CRATER_SERVICE_FEE_PER_VEHICLE_USD * vehicles_needed
-            park_fee_total += night_park_fee
+                day_park_fee += CRATER_SERVICE_FEE_PER_VEHICLE_USD * vehicles_needed
+            park_fee_total += day_park_fee
 
             itinerary.append({
-                "day": night_idx + 1,
-                "date": stay_date,
+                "day": day_idx + 1,
+                "date": day_date,
                 "park": park,
-                "lodge": lodge["lodge_name"],
-                "meal_plan": lodge["meal_plan"],
-                "rooms": rooms,
-                "lodge_cost_usd": round(night_lodge_cost, 2),
-                "park_fees_usd": round(night_park_fee, 2),
+                "lodge": lodge_name,
+                "meal_plan": meal_plan,
+                "rooms": rooms if is_overnight else 0,
+                "lodge_cost_usd": round(day_lodge_cost, 2),
+                "park_fees_usd": round(day_park_fee, 2),
             })
 
     subtotal = vehicle_cost + lodge_total + park_fee_total

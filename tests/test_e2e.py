@@ -64,3 +64,10 @@ norm = _normalize_llm_parsed(llm_hallucinated, "5 days luxury safari to Serenget
 assert norm["guessed_date"] is True and norm["guessed_pax"] is True
 assert norm["adults"] == 2 and norm["parks"] == ["Serengeti", "Ngorongoro"] and norm["client_name"] == "Amina"
 print("AI PARSING ANTI-HALLUCINATION VERIFIED")
+
+# Verify park fees charge for all days while lodges charge for nights
+p_3d, _ = parse_inquiry("3 days 2 nights Tarangire safari for 2 adults starting 2026-08-10", "test_op_days", offline_mode=True)
+q_3d = build_quote(p_3d, "test_op_days")
+assert len(q_3d["itinerary"]) == 3 and q_3d["itinerary"][-1]["lodge_cost_usd"] == 0.0
+assert q_3d["breakdown"]["park_fees_usd"] == round(59.0 * 2 * 3, 2)
+print("PER-DAY CONSERVATION FEE LOGIC VERIFIED")
