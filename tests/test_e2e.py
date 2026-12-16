@@ -89,3 +89,18 @@ from sales_kit.generate_operator_kit import build_kit
 kit_path = build_kit("DeMi Tours", "test_demi_kit", "Caudence", Path("/tmp/lero_test_kit"))
 assert kit_path.exists() and (Path("/tmp/lero_test_kit/test_demi_kit_sample_quote.pdf")).exists()
 print("OPERATOR DEMO KIT GENERATOR VERIFIED")
+
+# Verify Inbound Email-to-Quote Processor
+from email_quote_worker import process_inbound_email
+em = process_inbound_email(
+    sender_email="agent@europe-safaris.de",
+    subject="SafariBookings Inquiry: 4 days Serengeti & Ngorongoro",
+    body_text="Hello, 2 adults arriving 2027-01-18 for 4 days luxury FB safari.",
+    operator_id="test_email_op",
+    offline_mode=True,
+    pdf_dir=Path("/tmp/lero_email_quotes"),
+)
+assert em["reply_to"] == "agent@europe-safaris.de"
+assert "QT-270118-2PAX" in em["reply_subject"]
+assert em["pdf_path"] and Path(em["pdf_path"]).exists()
+print("EMAIL-TO-QUOTE PROCESSOR VERIFIED")
