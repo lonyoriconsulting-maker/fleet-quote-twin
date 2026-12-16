@@ -8,6 +8,7 @@ from db import init_db, DB_PATH
 from csv_loader import load_rates_csv, SAMPLE_CSV
 from parser import parse_inquiry, get_quota_status
 from quote_engine import build_quote
+from fleet_adapter import score_standalone_fleet
 from output_gen import format_whatsapp_quote, generate_pdf_quote
 
 st.set_page_config(page_title="Fleet Quote Twin", layout="wide")
@@ -31,11 +32,12 @@ with st.sidebar:
     elif quota["alert"]:
         st.warning("80% daily LLM quota reached (32/40).")
 
-tab_quote, tab_onboard, tab_usage, tab_billing = st.tabs([
+tab_quote, tab_fleet, tab_onboard, tab_usage, tab_billing = st.tabs([
     "1. Generate Quote (<5m)",
-    "2. Operator Onboarding",
-    "3. Usage & Quota Dashboard",
-    "4. Pricing & Manual Invoice",
+    "2. 4x4 Fleet & Fuel Watch",
+    "3. Operator Onboarding",
+    "4. Usage & Quota Dashboard",
+    "5. Pricing & Manual Invoice",
 ])
 
 # --- TAB 1: QUOTE GENERATOR ---
@@ -185,3 +187,60 @@ with tab_billing:
             inv_pdf.output(tmp_inv.name)
         with open(tmp_inv.name, "rb") as f_inv:
             st.download_button("Download Proforma Invoice PDF", data=f_inv.read(), file_name=f"LERO_Invoice_{client_biz[:15].replace(' ', '_')}.pdf", mime="application/pdf")
+
+
+# --- TAB 5 (SHOWN AS TAB 2): STANDALONE 4x4 FLEET & FUEL WATCH ---
+with tab_fleet:
+    st.subheader("Standalone 4x4 Land Cruiser Fuel & Safety Watch")
+    st.caption("Toyota 4.2L Diesel Land Cruiser baseline: 5.5–7.0 km/L · Flags < 4.2 km/L or stationary siphoning >= 10L")
+
+    fc1, fc2 = st.columns(2)
+    with fc1:
+        st.markdown("**Log Safari Trip & Fuel Burn**")
+        with st.form("fleet_log_form"):
+            f_plate = st.text_input("Vehicle Plate", value="TZ 402 DQA")
+            f_model = st.text_input("Vehicle Model", value="Toyota Land Cruiser 70-Series")
+            f_driver = st.text_input("Driver Name", value="Juma Mollel")
+            f_date = st.date_input("Trip Date", value=date.today())
+            f_km = st.number_input("Distance Driven (km)", min_value=1.0, max_value=3000.0, value=335.0)
+            f_liters = st.number_input("Diesel Burned (Liters)", min_value=1.0, max_value=500.0, value=54.0)
+            f_speeding = st.number_input("Speeding Events (>80 km/h)", min_value=0, max_value=50, value=0)
+            f_drop = st.number_input("Stationary Fuel Drop (Liters)", min_value=0.0, max_value=200.0, value=0.0)
+            if st.form_submit_button("Save Trip & Update Vehicle Risk Score"):
+                with sqlite3.connect(DB_PATH) as conn:
+                    conn.execute(
+                        """INSERT INTO fleet_logs
+                           (operator_id, plate_number, make_model, driver_name, trip_date, distance_km, fuel_liters, speeding_events, stationary_drop_liters, created_at)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (operator_id, f_plate.strip().upper(), f_model.strip(), f_driver.strip(), f_date.isoformat(),
+                         f"{f_km:.2f}", f"{f_liters:.2f}", int(f_speeding), f"{f_drop:.2f}", date.today().isoformat()),
+                    )
+                st.success(f"Logged {f_plate.strip().upper()} ({f_km:.0f} km / {f_liters:.1f} L) into standalone quote_twin.db.")
+
+    with fc2:
+        st.markdown("**Live Fleet Scorecard & WhatsApp Owner Brief**")
+        fleet_rows = score_standalone_fleet(operator_id)
+        if not fleet_rows:
+            st.info("No trips logged yet for this operator. Log a trip on the left to compute live fuel & risk scores.")
+        else:
+            st.table([
+                {
+                    "Plate": r["plate_number"],
+                    "Driver": r["driver_name"],
+                    "Avg km/L": r["avg_kml"],
+                    "Est. Loss (TZS)": f"{r['est_loss_tzs']:,}",
+                    "Safety": f"{r['risk_level']} ({r['risk_score']}/100)",
+                }
+                for r in fleet_rows
+            ])
+            total_tzs = sum(r["est_loss_tzs"] for r in fleet_rows)
+            brief_lines = [
+                f"*LERO FLEET WATCH — {operator_name.upper()} ({date.today().isoformat()})*",
+                f"Vehicles Tracked: {len(fleet_rows)} | Est. Preventable Diesel Loss: *TZS {total_tzs:,}*",
+                "",
+            ]
+            for r in fleet_rows:
+                brief_lines.append(
+                    f"• `{r['plate_number']}` ({r['driver_name']}): {r['avg_kml']} km/L — *{r['risk_level']} RISK* ({r['risk_score']}/100)"
+                )
+            st.code("\n".join(brief_lines), language="markdown")

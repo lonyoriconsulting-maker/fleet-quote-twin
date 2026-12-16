@@ -104,3 +104,24 @@ assert em["reply_to"] == "agent@europe-safaris.de"
 assert "QT-270118-2PAX" in em["reply_subject"]
 assert em["pdf_path"] and Path(em["pdf_path"]).exists()
 print("EMAIL-TO-QUOTE PROCESSOR VERIFIED")
+
+# Verify standalone fleet_logs inside quote_twin.db feed directly into build_quote
+import sqlite3
+from db import DB_PATH
+with sqlite3.connect(DB_PATH) as conn:
+    conn.execute("DELETE FROM fleet_logs WHERE operator_id = 'test_standalone_op'")
+    conn.execute(
+        """INSERT INTO fleet_logs
+           (operator_id, plate_number, make_model, driver_name, trip_date, distance_km, fuel_liters, speeding_events, stationary_drop_liters, created_at)
+           VALUES ('test_standalone_op', 'TZ 111 CLEAN', 'Land Cruiser 76', 'Juma', '2026-12-16', '340.00', '52.00', 0, '0.00', '2026-12-16')"""
+    )
+    conn.execute(
+        """INSERT INTO fleet_logs
+           (operator_id, plate_number, make_model, driver_name, trip_date, distance_km, fuel_liters, speeding_events, stationary_drop_liters, created_at)
+           VALUES ('test_standalone_op', 'TZ 999 LEAK', 'Land Cruiser 78', 'Baraka', '2026-12-16', '160.00', '55.00', 2, '24.00', '2026-12-16')"""
+    )
+p_st, _ = parse_inquiry("4 days Serengeti safari for 2 adults starting 2027-02-10", "test_standalone_op", offline_mode=True)
+q_st = build_quote(p_st, "test_standalone_op")
+assert q_st["vehicles"][0]["plate_number"] == "TZ 111 CLEAN"
+assert q_st["vehicles"][0]["risk_source"] == "standalone fleet log"
+print("STANDALONE FLEET & QUOTE UNIFICATION VERIFIED")
