@@ -29,6 +29,8 @@ def format_whatsapp_quote(quote: Dict[str, Any], operator_name: str = "Arusha Sa
         "*PRICE SUMMARY (USD):*",
         f"• Total Package: *${b['grand_total_usd']:,.2f}*",
         f"• Per Adult Sharing: *${b['per_adult_usd']:,.2f}*",
+        f"• 30% Booking Deposit: *${b.get('deposit_30pct_usd', round(b['grand_total_usd']*0.3, 2)):,.2f}*",
+        f"• Verify Bank Wire Seal: {quote.get('wire_verify_url', 'https://workers.dev')}",
         "_(Includes private 4x4 safari cruiser, English-speaking driver-guide, TANAPA/NCAA park & crater fees, and accommodation as listed.)_",
     ])
     if quote.get("warnings"):
@@ -78,7 +80,10 @@ def generate_pdf_quote(quote: Dict[str, Any], out_path: Path, operator_name: str
     pdf.ln(5)
     b = quote["breakdown"]
     pdf.set_font("Helvetica", "B", 11)
-    pdf.cell(0, 7, f"Total Package Price: USD ${b['grand_total_usd']:,.2f}  (${b['per_adult_usd']:,.2f} per adult)", ln=True)
+    pdf.cell(0, 7, f"Total Package Price: USD ${b['grand_total_usd']:,.2f}  (${b['per_adult_usd']:,.2f} per adult)  |  30% Deposit: ${b.get('deposit_30pct_usd', round(b['grand_total_usd']*0.3, 2)):,.2f}", ln=True)
+    if quote.get("wire_verify_url"):
+        pdf.set_font("Helvetica", "", 9)
+        pdf.cell(0, 5, f"Verify USD Wire Account (LERO Muhuri): {quote['wire_verify_url']}", ln=True)
     if quote.get("warnings"):
         pdf.ln(3)
         pdf.set_font("Helvetica", "I", 9)

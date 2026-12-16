@@ -125,9 +125,14 @@ def build_quote(parsed: Dict[str, Any], operator_id: str, margin_pct: float = 15
     if fallback_parks:
         warnings.append(f"No CSV rate found for {', '.join(fallback_parks)}; defaulted to $280.00/night estimate.")
 
+    deposit_usd = round(grand_total_usd * 0.30, 2)
+    quote_ref = f"QT-{start_dt.strftime('%y%m%d')}-{adults}PAX"
+    wire_verify_url = f"https://workers.dev{quote_ref}&amount={deposit_usd:.2f}"
+
     return {
         "warnings": warnings,
-        "quote_ref": f"QT-{start_dt.strftime('%y%m%d')}-{adults}PAX",
+        "wire_verify_url": wire_verify_url,
+        "quote_ref": quote_ref,
         "operator_id": operator_id,
         "client_name": parsed.get("client_name", "Valued Guest"),
         "start_date": start_dt.isoformat(),
@@ -147,5 +152,6 @@ def build_quote(parsed: Dict[str, Any], operator_id: str, margin_pct: float = 15
             "margin_usd": margin_usd,
             "grand_total_usd": grand_total_usd,
             "per_adult_usd": per_adult_usd,
+            "deposit_30pct_usd": deposit_usd,
         },
     }

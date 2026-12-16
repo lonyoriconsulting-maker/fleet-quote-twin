@@ -4,3 +4,4 @@ __pycache__/
 *.pdf
 !sales_kit/Fleet_Quote_Twin_Brief.pdf
 .streamlit/secrets.toml
+sales_kit/generated/

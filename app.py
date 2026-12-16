@@ -81,7 +81,9 @@ with tab_quote:
             st.write(f"- **Lodges:** ${b['lodge_total_usd']:,.2f}")
             st.write(f"- **Park & Crater Fees:** ${b['park_fees_usd']:,.2f}")
             st.write(f"- **Operator Margin ({margin_pct}%):** ${b['margin_usd']:,.2f}")
-            st.success(f"**Grand Total:** \${b['grand_total_usd']:,.2f}  |  **Per Adult:** \${b['per_adult_usd']:,.2f}")
+            st.success(f"**Grand Total:** \${b['grand_total_usd']:,.2f}  |  **Per Adult:** \${b['per_adult_usd']:,.2f}  |  **30% Deposit:** \${b.get('deposit_30pct_usd', 0):,.2f}")
+            if quote.get("wire_verify_url"):
+                st.link_button("Verify 30% Deposit Wire Seal (LERO Muhuri)", quote["wire_verify_url"])
 
 # --- TAB 2: OPERATOR ONBOARDING (RATE CARD + FLEET RATES) ---
 with tab_onboard:

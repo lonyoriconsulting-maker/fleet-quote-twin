@@ -83,3 +83,9 @@ assert p_nopark["guessed_parks"] is True
 q_nopark = build_quote(p_nopark, "test_op_nopark")
 assert any("Destination park not found" in w for w in q_nopark["warnings"])
 print("GUESSED-PARKS WARNING & MIKUMI FALLBACK VERIFIED")
+
+# Verify 5-second operator demo kit generator
+from sales_kit.generate_operator_kit import build_kit
+kit_path = build_kit("DeMi Tours", "test_demi_kit", "Caudence", Path("/tmp/lero_test_kit"))
+assert kit_path.exists() and (Path("/tmp/lero_test_kit/test_demi_kit_sample_quote.pdf")).exists()
+print("OPERATOR DEMO KIT GENERATOR VERIFIED")
