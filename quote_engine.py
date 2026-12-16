@@ -57,6 +57,8 @@ def build_quote(parsed: Dict[str, Any], operator_id: str, margin_pct: float = 15
     # 1. Assign lowest-risk available 4x4 vehicle(s)
     vehicles_needed = max(1, (adults + children + 6) // 7)
     available = get_available_vehicles_with_risk(operator_id, start_dt.isoformat(), end_dt.isoformat())
+    if len(available) < vehicles_needed:
+        raise ValueError(f"Need {vehicles_needed} vehicles, only {len(available)} available")
     assigned_vehicles = available[:vehicles_needed]
     vehicle_cost = sum(v["daily_rate_usd"] * days for v in assigned_vehicles)
 
@@ -64,6 +66,7 @@ def build_quote(parsed: Dict[str, Any], operator_id: str, margin_pct: float = 15
     itinerary = []
     lodge_total = 0.0
     park_fee_total = 0.0
+    crater_charged = False
 
     with sqlite3.connect(DB_PATH) as conn:
         for night_idx in range(nights):
@@ -75,7 +78,8 @@ def build_quote(parsed: Dict[str, Any], operator_id: str, margin_pct: float = 15
 
             fees = PARK_FEES_USD.get(park, {"adult": 60.0, "child": 20.0})
             night_park_fee = (fees["adult"] * adults) + (fees["child"] * children)
-            if park == "Ngorongoro":
+            if park == "Ngorongoro" and not crater_charged:  # one descent per trip
+                crater_charged = True
                 night_park_fee += CRATER_SERVICE_FEE_PER_VEHICLE_USD * vehicles_needed
             park_fee_total += night_park_fee
 

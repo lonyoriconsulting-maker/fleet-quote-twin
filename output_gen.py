@@ -21,7 +21,7 @@ def format_whatsapp_quote(quote: Dict[str, Any], operator_name: str = "Arusha Sa
         "",
         "*ASSIGNED 4x4 FLEET & TELEMATICS SAFETY SCORE:*",
         f"• Vehicle: {v['make_model']} (`{v['plate_number']}`)",
-        f"• Telemetry Safety Rating: *{v['risk_level']} RISK* (Score: {v['risk_score']}/100 — verified fuel & speed telemetry)",
+        f"• Telemetry Safety Rating: *{v['risk_level']} RISK* (Score: {v['risk_score']}/100 — {v.get('risk_source', 'sample data')})",
         "",
         "*PRICE SUMMARY (USD):*",
         f"• Total Package: *${b['grand_total_usd']:,.2f}*",

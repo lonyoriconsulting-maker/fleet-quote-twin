@@ -63,6 +63,8 @@ def parse_with_regex(inquiry: str) -> Dict[str, Any]:
     m_pax = re.search(r"(\d+)\s*(?:pax|adults?|people|guests?|persons?)", text)
     if m_pax:
         adults = int(m_pax.group(1))
+    elif m_sw := re.search(r"\b(?:watu|wageni|watu wazima)\s+(\d+)", text):
+        adults = int(m_sw.group(1))
     m_child = re.search(r"(\d+)\s*(?:kids?|children|child)", text)
     if m_child:
         children = int(m_child.group(1))
@@ -75,6 +77,8 @@ def parse_with_regex(inquiry: str) -> Dict[str, Any]:
         days = int(m_days.group(1))
     elif m_nights:
         days = int(m_nights.group(1)) + 1
+    elif m_siku := re.search(r"\bsiku\s+(\d+)", text):
+        days = int(m_siku.group(1))
 
     # Start date extraction (YYYY-MM-DD or DD/MM/YYYY or Month DD)
     start_dt = date.today() + timedelta(days=14)
@@ -82,17 +86,28 @@ def parse_with_regex(inquiry: str) -> Dict[str, Any]:
     if m_iso:
         start_dt = date.fromisoformat(m_iso.group(1))
     else:
-        for month_idx, m_name in enumerate(
-            ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1
-        ):
-            m_str = re.search(rf"\b{m_name}[a-z]*\s+(\d{{1,2}})", text)
-            if m_str:
-                yr = date.today().year
-                cand = date(yr, month_idx, int(m_str.group(1)))
-                if cand < date.today():
-                    cand = date(yr + 1, month_idx, int(m_str.group(1)))
-                start_dt = cand
-                break
+        # English and Swahili month prefixes; "10 January 2027" and "January 10, 2027"
+        months = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8,
+                  "sep": 9, "oct": 10, "nov": 11, "dec": 12, "machi": 3, "aprili": 4, "mei": 5,
+                  "juni": 6, "julai": 7, "agosti": 8, "okt": 10, "des": 12}
+        mon = (r"(january|february|march|april|may|june|july|august|september|october|november|december|"
+               r"januari|februari|machi|aprili|mei|juni|julai|agosti|septemba|oktoba|novemba|desemba|"
+               r"jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)\b")
+        day = r"(\d{1,2})(?:st|nd|rd|th)?\b"
+        year = r"(?:[\s,]+(202\d))?"
+        m_dm = re.search(rf"\b{day}\s+(?:of\s+)?{mon}{year}", text)
+        m_md = re.search(rf"\b{mon}\s+{day}{year}", text)
+        found = None
+        if m_dm:
+            found = (m_dm.group(1), m_dm.group(2), m_dm.group(3))
+        elif m_md:
+            found = (m_md.group(2), m_md.group(1), m_md.group(3))
+        if found:
+            d, name, yr = found
+            month = months.get(name) or months[name[:3]]
+            start_dt = date(int(yr or date.today().year), month, int(d))
+            if not yr and start_dt < date.today():
+                start_dt = start_dt.replace(year=start_dt.year + 1)
 
     # Parks ordered by appearance in text
     found_parks = []

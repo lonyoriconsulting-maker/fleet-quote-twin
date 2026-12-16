@@ -53,6 +53,11 @@ def get_available_vehicles_with_risk(operator_id: str, start_date: str, end_date
             {"plate_number": "T 889 EKL", "make_model": "Toyota Land Cruiser 78 Pop-Top", "risk_score": 35, "risk_level": "MEDIUM", "violations": 3, "seats": 7, "daily_rate_usd": 220.0},
         ]
 
+    # Label where the rating came from, so sample data is never shown as measured
+    source = "sample data" if vehicles[0]["plate_number"] == "T 412 DQR" else "from logged trips"
+    for v in vehicles:
+        v.setdefault("risk_source", source)
+
     # Overlay operator-specific rates from quote_twin.db if configured
     with sqlite3.connect(QUOTE_DB) as q_conn:
         q_conn.row_factory = sqlite3.Row
