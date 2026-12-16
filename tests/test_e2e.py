@@ -45,3 +45,10 @@ def run_all():
 
 if __name__ == "__main__":
     run_all()
+
+# Verify guessed-field warnings
+p_vague, _ = parse_inquiry("Looking for a safari to Mikumi", "test_op_warn", offline_mode=True)
+assert p_vague["guessed_date"] is True and p_vague["guessed_pax"] is True
+q_vague = build_quote(p_vague, "test_op_warn")
+assert len(q_vague["warnings"]) == 3, f"Expected 3 warnings, got {q_vague['warnings']}"
+print("GUESSED-FIELD WARNINGS VERIFIED")

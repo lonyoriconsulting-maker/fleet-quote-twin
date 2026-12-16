@@ -60,14 +60,18 @@ def parse_with_regex(inquiry: str) -> Dict[str, Any]:
     # Pax extraction
     adults = 2
     children = 0
+    guessed_pax = True
     m_pax = re.search(r"(\d+)\s*(?:pax|adults?|people|guests?|persons?)", text)
     if m_pax:
         adults = int(m_pax.group(1))
+        guessed_pax = False
     elif m_sw := re.search(r"\b(?:watu|wageni|watu wazima)\s+(\d+)", text):
         adults = int(m_sw.group(1))
+        guessed_pax = False
     m_child = re.search(r"(\d+)\s*(?:kids?|children|child)", text)
     if m_child:
         children = int(m_child.group(1))
+        guessed_pax = False
 
     # Days / nights extraction
     days = 4
@@ -82,9 +86,11 @@ def parse_with_regex(inquiry: str) -> Dict[str, Any]:
 
     # Start date extraction (YYYY-MM-DD or DD/MM/YYYY or Month DD)
     start_dt = date.today() + timedelta(days=14)
+    guessed_date = True
     m_iso = re.search(r"(202\d-\d{2}-\d{2})", text)
     if m_iso:
         start_dt = date.fromisoformat(m_iso.group(1))
+        guessed_date = False
     else:
         # English and Swahili month prefixes; "10 January 2027" and "January 10, 2027"
         months = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8,
@@ -108,6 +114,7 @@ def parse_with_regex(inquiry: str) -> Dict[str, Any]:
             start_dt = date(int(yr or date.today().year), month, int(d))
             if not yr and start_dt < date.today():
                 start_dt = start_dt.replace(year=start_dt.year + 1)
+            guessed_date = False
 
     # Parks ordered by appearance in text
     found_parks = []
@@ -145,6 +152,8 @@ def parse_with_regex(inquiry: str) -> Dict[str, Any]:
         "room_type": "double" if adults >= 2 else "single",
         "meal_plan": meal_plan,
         "client_name": "Valued Guest",
+        "guessed_pax": guessed_pax,
+        "guessed_date": guessed_date,
     }
 
 def _call_openai_compat(url: str, api_key: str, model: str, inquiry: str) -> Dict[str, Any]:

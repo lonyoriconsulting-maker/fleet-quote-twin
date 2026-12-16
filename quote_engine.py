@@ -39,8 +39,8 @@ def _lookup_lodge(conn: sqlite3.Connection, operator_id: str, park: str, season:
     for sql, params in queries:
         row = conn.execute(sql, params).fetchone()
         if row:
-            return {"lodge_name": row[0], "rate_usd": float(row[1]), "meal_plan": row[2]}
-    return {"lodge_name": f"{park} Partner Camp (Est.)", "rate_usd": 280.0, "meal_plan": "FB"}
+            return {"lodge_name": row[0], "rate_usd": float(row[1]), "meal_plan": row[2], "is_fallback": False}
+    return {"lodge_name": f"{park} Partner Camp (Est.)", "rate_usd": 280.0, "meal_plan": "FB", "is_fallback": True}
 
 def build_quote(parsed: Dict[str, Any], operator_id: str, margin_pct: float = 15.0) -> Dict[str, Any]:
     start_dt = date.fromisoformat(parsed["start_date"])
@@ -67,12 +67,15 @@ def build_quote(parsed: Dict[str, Any], operator_id: str, margin_pct: float = 15
     lodge_total = 0.0
     park_fee_total = 0.0
     crater_charged = False
+    fallback_parks = []
 
     with sqlite3.connect(DB_PATH) as conn:
         for night_idx in range(nights):
             park = parks[night_idx % len(parks)]
             stay_date = (start_dt + timedelta(days=night_idx)).isoformat()
             lodge = _lookup_lodge(conn, operator_id, park, season, parsed["room_type"], parsed["meal_plan"])
+            if lodge.get("is_fallback") and park not in fallback_parks:
+                fallback_parks.append(park)
             night_lodge_cost = lodge["rate_usd"] * rooms
             lodge_total += night_lodge_cost
 
@@ -99,7 +102,16 @@ def build_quote(parsed: Dict[str, Any], operator_id: str, margin_pct: float = 15
     grand_total_usd = round(subtotal + margin_usd, 2)
     per_adult_usd = round(grand_total_usd / max(1, adults), 2)
 
+    warnings = []
+    if parsed.get("guessed_date"):
+        warnings.append(f"Travel date not found in inquiry; defaulted to {start_dt.isoformat()} (+14 days).")
+    if parsed.get("guessed_pax"):
+        warnings.append(f"Group size not found in inquiry; defaulted to {adults} adults.")
+    if fallback_parks:
+        warnings.append(f"No CSV rate found for {', '.join(fallback_parks)}; defaulted to $280.00/night estimate.")
+
     return {
+        "warnings": warnings,
         "quote_ref": f"QT-{start_dt.strftime('%y%m%d')}-{adults}PAX",
         "operator_id": operator_id,
         "client_name": parsed.get("client_name", "Valued Guest"),

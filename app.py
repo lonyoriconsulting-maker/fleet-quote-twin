@@ -52,6 +52,8 @@ with tab_quote:
         wa_text = format_whatsapp_quote(quote, operator_name=operator_name)
 
         st.caption(f"Parser source: `{source}` | Season: `{quote['season']}` | Ref: `{quote['quote_ref']}`")
+        for w in quote.get("warnings", []):
+            st.warning(w)
 
         col1, col2 = st.columns(2)
         with col1:
